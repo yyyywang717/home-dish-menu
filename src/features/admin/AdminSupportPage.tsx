@@ -2,7 +2,6 @@ import { useEffect, useState, type ChangeEvent } from 'react';
 import { useBackend } from '../../app/App.tsx';
 import { navigate } from '../../app/router.ts';
 import type { SupportSettings } from '../../data/types.ts';
-import { ImageCropDialog } from '../../ui/ImageCropDialog.tsx';
 import { StatusBlock, useToast } from '../../ui/components.tsx';
 
 type Slot = 'wechatQrUrl' | 'alipayQrUrl';
@@ -17,7 +16,6 @@ export function AdminSupportPage() {
   const toast = useToast();
   const [form, setForm] = useState<SupportSettings>({});
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [pending, setPending] = useState<{ file: File; slot: Slot } | null>(null);
   const [uploading, setUploading] = useState<Slot | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -46,16 +44,18 @@ export function AdminSupportPage() {
       toast('只支持 JPG、PNG、WebP 图片', 'error');
       return;
     }
-    setPending({ file, slot });
+    if (file.size > 8 * 1024 * 1024) {
+      toast('图片太大了，请控制在 8MB 以内', 'error');
+      return;
+    }
+    void upload(slot, file);
   };
 
-  const applyCropped = async (blob: Blob) => {
-    const slot = pending?.slot;
-    setPending(null);
-    if (!slot) return;
+  const upload = async (slot: Slot, file: File) => {
     setUploading(slot);
     try {
-      const url = await backend.uploadImage(blob);
+      // 收款码不裁切：整张原图上传，避免切掉边框导致扫不出来
+      const url = await backend.uploadImage(file);
       setForm((prev) => ({ ...prev, [slot]: url }));
       toast('收款码已换上，记得保存');
     } catch (error) {
@@ -156,16 +156,6 @@ export function AdminSupportPage() {
           </p>
         </>
       )}
-
-      {pending ? (
-        <ImageCropDialog
-          file={pending.file}
-          aspect={1}
-          title="裁切收款码"
-          onCancel={() => setPending(null)}
-          onDone={(blob) => void applyCropped(blob)}
-        />
-      ) : null}
     </div>
   );
 }
