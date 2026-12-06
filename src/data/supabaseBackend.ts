@@ -539,8 +539,8 @@ export class SupabaseBackend implements MenuBackend {
   async listWishes(status: WishStatus | 'all'): Promise<Wish[]> {
     const session = await this.sessionOf();
     if (!session) return [];
+    // 愿望墙是公共的：所有人都能看到所有人的许愿（RLS 的 wishes_read 已放行 authenticated）。
     let builder = this.client.from('wishes').select('*, dishes(name)').order('created_at', { ascending: false });
-    if (session.role !== 'admin') builder = builder.eq('user_id', session.userId);
     if (status !== 'all') builder = builder.eq('status', status);
     const { data, error } = await builder;
     if (error) fail(error);

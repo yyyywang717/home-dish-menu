@@ -430,10 +430,9 @@ export class LocalBackend implements MenuBackend {
   }
 
   async listWishes(status: WishStatus | 'all'): Promise<Wish[]> {
-    const session = this.data.session;
-    const isAdmin = session?.role === 'admin';
+    // 愿望墙是公共的：本地模式也保持一致。
     return this.data.wishes
-      .filter((w) => (isAdmin || w.userId === session?.userId) && (status === 'all' || w.status === status))
+      .filter((w) => status === 'all' || w.status === status)
       .slice()
       .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   }

@@ -178,18 +178,28 @@ test('刷新后收藏仍在（localStorage 持久化）', async () => {
   assert.equal(favorites[0].id, dish.id);
 });
 
-test('愿望只有自己看得到，管理员能看到全部', async () => {
-  const { backend } = setup();
-  await backend.signInAnonymous();
-  const mine = await backend.createWish({ freeText: '酸菜鱼' });
-  assert.equal((await backend.listWishes('all')).length, 1);
-  await backend.signOut();
-  await backend.signInAnonymous();
-  assert.equal((await backend.listWishes('all')).length, 0);
-  await backend.signInAdmin(ADMIN.email, ADMIN.password);
-  const all = await backend.listWishes('all');
-  assert.equal(all.length, 1);
-  assert.equal(all[0].id, mine.id);
+test('愿望墙是公共的：换一个访客也能看到上一个人的愿望', async () => {
+  const store = new MemoryStore();
+  const first = new LocalBackend({ store, now: () => new Date('2026-12-02T04:00:00Z') });
+  await first.signInAnonymous();
+  const wish = await first.createWish({ freeText: '酸菜鱼' });
+  const second = new LocalBackend({ store, now: () => new Date('2026-12-02T04:05:00Z') });
+  await second.signOut();
+  await second.signInAnonymous();
+  const visible = await second.listWishes('all');
+  assert.ok(visible.some((w) => w.id === wish.id));
+});
+
+test('愿望公开，但收藏仍然只有自己看得到', async () => {
+  const store = new MemoryStore();
+  const first = new LocalBackend({ store, now: () => new Date('2026-12-02T04:00:00Z') });
+  await first.signInAnonymous();
+  const dish = (await first.listDishes({})).items[0];
+  await first.toggleFavorite(dish.id);
+  const second = new LocalBackend({ store, now: () => new Date('2026-12-02T04:05:00Z') });
+  await second.signOut();
+  await second.signInAnonymous();
+  assert.equal((await second.listFavorites()).length, 0);
 });
 
 test('收藏也只有自己看得到', async () => {

@@ -290,14 +290,14 @@ try {
     '菜单里没有的菜也能打字许愿',
   );
 
-  // 愿望/收藏按用户隔离：换个访客身份后看不到上一个用户的愿望
+  // 愿望墙是公共的：换一个访客身份仍然能看到上一个人的愿望
   await go('/me');
   await evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '换个访客身份').click(); return true;");
   await delay(900);
   await go('/wishes');
   await waitFor("document.querySelector('.status-block') || document.querySelector('.wish-list')", '换身份后的愿望页');
   const otherGuestWishes = await evaluate("return document.querySelectorAll('.wish').length;");
-  check(otherGuestWishes === 0, '换访客身份后看不到别人的愿望');
+  check(otherGuestWishes === wishesAfter, `换访客身份后仍能看到大家的愿望（${otherGuestWishes} 条）`);
 
 
   // 我的：改名 / 换头像 / 隐藏的主理人入口
