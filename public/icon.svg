@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="今天吃什么">
+  <rect width="512" height="512" rx="112" fill="#8b9d8f"/>
+  <path d="M136 268h240c0 66-54 120-120 120s-120-54-120-120z" fill="#f7f4ef"/>
+  <rect x="120" y="252" width="272" height="18" rx="9" fill="#f7f4ef"/>
+  <path d="M300 132c0 34-22 52-22 76" stroke="#f7f4ef" stroke-width="14" stroke-linecap="round" fill="none"/>
+  <path d="M336 132c0 34-22 52-22 76" stroke="#f7f4ef" stroke-width="14" stroke-linecap="round" fill="none"/>
+  <circle cx="196" cy="196" r="10" fill="#f7f4ef" opacity=".85"/>
+  <circle cx="232" cy="176" r="7" fill="#f7f4ef" opacity=".7"/>
+</svg>

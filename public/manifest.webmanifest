@@ -1,0 +1,16 @@
+{
+  "name": "今天吃什么",
+  "short_name": "家里菜单",
+  "description": "家里的菜单：看菜、收藏、打分、点菜许愿。",
+  "lang": "zh-CN",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f5f2ee",
+  "theme_color": "#f5f2ee",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

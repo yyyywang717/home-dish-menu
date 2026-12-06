@@ -1,0 +1,222 @@
+-- 点菜小程序：数据库结构（Supabase / Postgres）
+-- 在 Supabase 控制台的 SQL Editor 里按顺序执行 schema.sql → policies.sql。
+-- 约定：没有价格字段；日期默认按 Asia/Shanghai 计算。
+
+create extension if not exists pg_trgm;
+
+-- ---------- 基础表 ----------
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  nickname text not null default '访客',
+  avatar_url text,
+  role text not null default 'guest' check (role in ('admin', 'guest')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.shopping_items (
+  id uuid primary key default gen_random_uuid(),
+  text text not null check (char_length(btrim(text)) between 1 and 60),
+  done boolean not null default false,
+  sort integer not null default 0,
+  created_at timestamptz not null default now(),
+  done_at timestamptz
+);
+
+create table if not exists public.support_settings (
+  id boolean primary key default true check (id),
+  wechat_qr text,
+  alipay_qr text,
+  note text check (note is null or char_length(note) <= 40),
+  updated_at timestamptz not null default now()
+);
+
+insert into public.support_settings (id) values (true) on conflict (id) do nothing;
+
+create table if not exists public.categories (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique check (length(btrim(name)) between 1 and 20),
+  sort integer not null default 0,
+  hidden boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.dishes (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (length(btrim(name)) between 1 and 40),
+  category_id uuid not null references public.categories (id) on delete restrict,
+  description text not null default '',
+  image_url text,
+  pinned boolean not null default false,
+  sort integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.ratings (
+  dish_id uuid not null references public.dishes (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  score smallint not null check (score between 1 and 5),
+  created_at timestamptz not null default now(),
+  primary key (dish_id, user_id)
+);
+
+create table if not exists public.favorites (
+  dish_id uuid not null references public.dishes (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (dish_id, user_id)
+);
+
+create table if not exists public.wishes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  dish_id uuid references public.dishes (id) on delete cascade,
+  free_text text,
+  wish_date date not null default ((now() at time zone 'Asia/Shanghai')::date),
+  status text not null default 'open' check (status in ('open', 'done')),
+  created_at timestamptz not null default now(),
+  constraint wishes_content check (
+    dish_id is not null
+    or length(btrim(coalesce(free_text, ''))) between 1 and 80
+  )
+);
+
+create table if not exists public.recipes (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (length(btrim(title)) between 1 and 40),
+  category_id uuid references public.categories (id) on delete set null,
+  description text not null default '',
+  notes text not null default '',
+  dish_id uuid references public.dishes (id) on delete set null,
+  ingredients jsonb not null default '[]'::jsonb,
+  steps jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint recipes_ingredients_array check (jsonb_typeof(ingredients) = 'array'),
+  constraint recipes_steps_array check (
+    jsonb_typeof(steps) = 'array' and jsonb_array_length(steps) >= 1
+  )
+);
+
+-- ---------- 索引 ----------
+
+create index if not exists dishes_category_idx on public.dishes (category_id);
+create index if not exists dishes_order_idx on public.dishes (pinned desc, sort asc, updated_at desc);
+create index if not exists ratings_user_idx on public.ratings (user_id);
+create index if not exists favorites_user_idx on public.favorites (user_id);
+create index if not exists wishes_status_idx on public.wishes (status, created_at desc);
+create index if not exists wishes_dish_idx on public.wishes (dish_id);
+
+-- 同一访客对同一道菜，同一天只许一次「点菜」
+create unique index if not exists wishes_dedupe_idx
+  on public.wishes (user_id, dish_id, wish_date)
+  where dish_id is not null;
+
+-- 一道菜最多挂一份菜谱
+create unique index if not exists recipes_dish_idx
+  on public.recipes (dish_id)
+  where dish_id is not null;
+
+-- 中文搜索：菜名、描述、分类名
+create index if not exists dishes_name_trgm_idx on public.dishes using gin (name gin_trgm_ops);
+create index if not exists dishes_desc_trgm_idx on public.dishes using gin (description gin_trgm_ops);
+create index if not exists recipes_title_trgm_idx on public.recipes using gin (title gin_trgm_ops);
+
+-- ---------- updated_at ----------
+
+create or replace function public.touch_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists dishes_touch on public.dishes;
+create trigger dishes_touch before update on public.dishes
+  for each row execute function public.touch_updated_at();
+
+drop trigger if exists recipes_touch on public.recipes;
+create trigger recipes_touch before update on public.recipes
+  for each row execute function public.touch_updated_at();
+
+-- ---------- 新用户自动建档 ----------
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.profiles (id, nickname)
+  values (new.id, coalesce(nullif(btrim(new.raw_user_meta_data ->> 'nickname'), ''), '家人' || substr(new.id::text, 1, 4)))
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- ---------- 管理员判定 ----------
+
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = auth.uid() and role = 'admin'
+  );
+$$;
+
+-- ---------- 访客可见的菜品统计视图 ----------
+
+create or replace view public.dish_stats
+with (security_invoker = true) as
+select
+  d.id,
+  round(avg(r.score)::numeric, 1) as avg_score,
+  count(r.score)::int as rating_count,
+  (select count(*)::int from public.wishes w where w.dish_id = d.id) as wish_count,
+  (select max(w.created_at) from public.wishes w where w.dish_id = d.id) as last_wished_at
+from public.dishes d
+left join public.ratings r on r.dish_id = d.id
+group by d.id;
+
+-- ---------- 评论 ----------
+-- 谁都能读、谁都能写（匿名访客也算登录），单条 1–120 字，不限条数；只能删自己的，管理员可删任意。
+
+create table if not exists public.dish_comments (
+  id uuid primary key default gen_random_uuid(),
+  dish_id uuid not null references public.dishes(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  nickname text not null default '家里人',
+  body text not null check (char_length(btrim(body)) between 1 and 120),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists dish_comments_dish_idx
+  on public.dish_comments (dish_id, created_at desc);
+
+-- ---------- 照片存储桶 ----------
+
+insert into storage.buckets (id, name, public)
+values ('dish-images', 'dish-images', true)
+on conflict (id) do nothing;
+
+insert into storage.buckets (id, name, public)
+values ('recipe-images', 'recipe-images', false)
+on conflict (id) do nothing;
+
+insert into storage.buckets (id, name, public)
+values ('support-images', 'support-images', true)
+on conflict (id) do nothing;
