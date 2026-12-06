@@ -1544,3 +1544,13 @@ button {
 .shop-done { margin-top: 22px; }
 .shop-done h2 { margin: 0 0 10px; font-weight: 600; }
 .shopping-empty { padding: 28px 0; text-align: center; }
+
+/* ---------- Netlify 部署专用：底栏加高，给右下角徽章让位 ---------- */
+.is-netlify-host .tabbar {
+  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 56px);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 56px);
+}
+
+.is-netlify-host .main-inner {
+  padding-bottom: calc(var(--tabbar-h) + 84px);
+}
