@@ -106,6 +106,9 @@ function NavLinks({ items, route }: { items: NavItem[]; route: Route }) {
 
 export function App() {
   const [backend] = useState<MenuBackend>(() => createBackend());
+  if (import.meta.env.DEV) {
+    (window as unknown as { __backend?: MenuBackend }).__backend = backend;
+  }
   const [session, setSession] = useState<Session | null>(null);
   const [booting, setBooting] = useState(true);
   const [bootError, setBootError] = useState<string | null>(null);

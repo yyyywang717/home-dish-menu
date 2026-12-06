@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 import { useBackend, useReadOnly, useSessionValue } from '../app/App.tsx';
 import { navigate } from '../app/router.ts';
+import { recallDish } from '../app/dishCache.ts';
 import { COMMENT_MAX_LENGTH } from '../data/types.ts';
 import type { Comment, DishView, Recipe } from '../data/types.ts';
 import { formatScore } from '../data/stats.ts';
@@ -26,9 +27,12 @@ export function DishSheet({ id }: { id: string }) {
   const toast = useToast();
   const reduced = useReducedMotion();
 
-  const [dish, setDish] = useState<DishView | null>(null);
+  // 从列表点进来时先用缓存里的菜立刻铺开，网络结果回来后再校正
+  const [dish, setDish] = useState<DishView | null>(() => recallDish(id));
   const [recipe, setRecipe] = useState<Recipe | null>(null);
-  const [state, setState] = useState<'loading' | 'ready' | 'empty' | 'error'>('loading');
+  const [state, setState] = useState<'loading' | 'ready' | 'empty' | 'error'>(() =>
+    recallDish(id) ? 'ready' : 'loading',
+  );
   const [busy, setBusy] = useState(false);
   const [comments, setComments] = useState<Comment[]>([]);
   const [draft, setDraft] = useState('');

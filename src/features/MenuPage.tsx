@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useBackend, useReadOnly } from '../app/App.tsx';
 import { navigate } from '../app/router.ts';
 import { devFault } from '../app/debug.ts';
+import { readMenu, saveMenu } from '../app/menuCache.ts';
+import { rememberDish } from '../app/dishCache.ts';
 import { shortTime } from '../data/date.ts';
 import { formatScore } from '../data/stats.ts';
 import type { Category, DishView } from '../data/types.ts';
@@ -46,6 +48,7 @@ export function DishCard({
         href={`#/dishes/${dish.id}`}
         onClick={(event) => {
           event.preventDefault();
+          rememberDish(dish);
           navigate(`/dishes/${dish.id}`);
         }}
       >
@@ -112,9 +115,18 @@ export function MenuPage() {
 
   useEffect(() => {
     let alive = true;
-    setState('loading');
-    setItems([]);
-    setCursor(null);
+    const key = `${activeCategory ?? 'all'}|${debouncedSearch}`;
+    const cached = readMenu(key);
+    if (cached) {
+      // 回到菜单先用上一次的结果立刻铺开，再静默刷新，避免每次切 tab 都白屏等网络
+      setItems(cached.items);
+      setCursor(cached.next);
+      setState(cached.items.length === 0 ? 'empty' : 'ready');
+    } else {
+      setState('loading');
+      setItems([]);
+      setCursor(null);
+    }
     void (async () => {
       try {
         if (devFault('error')) throw new Error('调试：模拟加载失败');
@@ -123,12 +135,16 @@ export function MenuPage() {
           search: debouncedSearch,
           limit: 24,
         });
+        if (import.meta.env.DEV) console.debug('[menu] listDishes', page.items.length, page.next);
         if (!alive) return;
+        saveMenu(key, page.items, page.next);
         setItems(page.items);
         setCursor(page.next);
         setState(devFault('empty') || page.items.length === 0 ? 'empty' : 'ready');
-      } catch {
-        if (alive) setState('error');
+      } catch (error) {
+        if (import.meta.env.DEV) console.debug('[menu] listDishes failed', error);
+        // 有缓存时不把已有内容换成错误页，下一次刷新再修正
+        if (alive && !cached) setState('error');
       }
     })();
     return () => {
@@ -158,11 +174,15 @@ export function MenuPage() {
   const sentinelRef = useInfiniteSentinel(() => void loadNext(), Boolean(cursor) && state === 'ready');
 
   const toggleFavorite = async (dish: DishView) => {
+    const optimistic = !dish.favorite;
+    // 先点亮再发请求：等网络往返再变色，手感像卡了一下
+    setItems((prev) => prev.map((item) => (item.id === dish.id ? { ...item, favorite: optimistic } : item)));
     try {
       const favorite = await backend.toggleFavorite(dish.id);
       setItems((prev) => prev.map((item) => (item.id === dish.id ? { ...item, favorite } : item)));
       toast(favorite ? `已收藏「${dish.name}」` : '已取消收藏');
     } catch (error) {
+      setItems((prev) => prev.map((item) => (item.id === dish.id ? { ...item, favorite: dish.favorite } : item)));
       toast(error instanceof Error ? error.message : '操作失败', 'error');
     }
   };

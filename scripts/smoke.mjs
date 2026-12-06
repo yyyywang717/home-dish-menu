@@ -100,7 +100,8 @@ const waitFor = async (expression, label, timeout = 4000) => {
 };
 
 const go = async (path) => {
-  await send('Page.navigate', { url: `${base}/#${path}` }, sessionId);
+  // 固定用本地后端：冒烟验证的是交互逻辑，不该受线上数据/网络影响
+  await send('Page.navigate', { url: `${base}/?backend=local#${path}` }, sessionId);
   await delay(650);
 };
 
@@ -365,12 +366,12 @@ try {
   check(adminHash === '#/admin/login', '长按头像能进主理人登录');
 
   // 空态与错误态（3.4）
-  await send('Page.navigate', { url: `${base}/?debug=error` }, sessionId);
+  await send('Page.navigate', { url: `${base}/?debug=error&backend=local` }, sessionId);
   await delay(1000);
   const errText = await evaluate("return document.querySelector('.status-block')?.textContent ?? '';");
   check(errText.includes('重试') || errText.includes('失败'), `debug=error 显示错误态：${errText.trim().slice(0, 20)}`);
 
-  await send('Page.navigate', { url: `${base}/?debug=empty` }, sessionId);
+  await send('Page.navigate', { url: `${base}/?debug=empty&backend=local` }, sessionId);
   await delay(1000);
   const emptyText = await evaluate("return document.querySelector('.status-block')?.textContent ?? '';");
   check(emptyText.trim().length > 0, `debug=empty 显示空态：${emptyText.trim().slice(0, 20)}`);
@@ -560,7 +561,7 @@ try {
   check(!chipNames.includes('主食'), '隐藏「主食」后访客分类栏不再出现');
 
   // 只读降级（5.4）
-  await send('Page.navigate', { url: `${base}/?debug=nosession` }, sessionId);
+  await send('Page.navigate', { url: `${base}/?debug=nosession&backend=local` }, sessionId);
   await delay(1000);
   const hasBrowse = await evaluate("return [...document.querySelectorAll('button')].some((b) => b.textContent.includes('先只读浏览'));");
   check(hasBrowse, '会话失败时提供「先只读浏览」入口');
