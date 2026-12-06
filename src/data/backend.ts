@@ -92,4 +92,6 @@ export interface MenuBackend {
   deleteRecipe(id: ID): Promise<void>;
 
   uploadImage(file: Blob): Promise<string>;
+  /** 头像走独立桶：每个登录用户可以写自己目录下的文件。 */
+  uploadAvatar(file: Blob): Promise<string>;
 }

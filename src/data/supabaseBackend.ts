@@ -776,6 +776,24 @@ export class SupabaseBackend implements MenuBackend {
 
   // ---------- 图片 ----------
 
+  async uploadAvatar(file: Blob): Promise<string> {
+    const session = await this.sessionOf();
+    if (!session) throw new BackendError('请先登录', 'auth');
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const path = `${session.userId}/${Date.now()}.${ext}`;
+    const { error } = await this.client.storage
+      .from('avatars')
+      .upload(path, file, { contentType: file.type || 'image/jpeg', upsert: true });
+    if (error) {
+      if (/bucket not found/i.test(error.message)) {
+        throw new BackendError('头像存储桶还没建好，请先在 Supabase 执行 003_avatars_bucket.sql', 'forbidden');
+      }
+      fail(error);
+    }
+    const { data } = this.client.storage.from('avatars').getPublicUrl(path);
+    return data.publicUrl;
+  }
+
   async uploadImage(file: Blob): Promise<string> {
     const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
     const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;

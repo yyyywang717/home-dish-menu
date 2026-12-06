@@ -80,7 +80,7 @@ export function MePage() {
     setBusy('avatar');
     try {
       const small = await compressImage(blob, { maxSide: 300, quality: 0.86 });
-      const url = await backend.uploadImage(small);
+      const url = await backend.uploadAvatar(small);
       await backend.updateProfile({ avatarUrl: url });
       await refresh();
       toast('头像已更新');

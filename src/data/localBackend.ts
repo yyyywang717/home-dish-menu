@@ -611,6 +611,10 @@ export class LocalBackend implements MenuBackend {
     this.persist();
   }
 
+  async uploadAvatar(file: Blob): Promise<string> {
+    return this.uploadImage(file);
+  }
+
   async uploadImage(file: Blob): Promise<string> {
     return new Promise<string>((resolve, reject) => {
       if (typeof FileReader === 'undefined') {

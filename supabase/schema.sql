@@ -221,6 +221,10 @@ on conflict (id) do nothing;
 insert into storage.buckets (id, name, public)
 values ('support-images', 'support-images', true)
 on conflict (id) do nothing;
+
+insert into storage.buckets (id, name, public)
+values ('avatars', 'avatars', true)
+on conflict (id) do nothing;
 -- 表级权限：RLS 之外还需要 GRANT，否则 authenticated 会收到 permission denied
 grant usage on schema public to anon, authenticated;
 grant select on all tables in schema public to anon, authenticated;
