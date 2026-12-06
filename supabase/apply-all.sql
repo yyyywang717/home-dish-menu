@@ -71,6 +71,7 @@ create table if not exists public.favorites (
 create table if not exists public.wishes (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
+  nickname text not null default '家里人',
   dish_id uuid references public.dishes (id) on delete cascade,
   free_text text,
   wish_date date not null default ((now() at time zone 'Asia/Shanghai')::date),
@@ -458,3 +459,17 @@ create policy comments_delete_admin on public.dish_comments
 -- ---------- 把你自己设为管理员（注册后执行一次，替换邮箱） ----------
 -- update public.profiles set role = 'admin'
 -- where id = (select id from auth.users where email = 'you@example.com');
+-- 愿望墙公开后，每条愿望需要带上许愿人昵称。
+-- 在 Supabase SQL Editor 里执行一次即可（可重复执行）。
+
+alter table public.wishes
+  add column if not exists nickname text not null default '家里人';
+
+-- 把已有愿望的昵称回填成各自资料里的昵称
+update public.wishes w
+set nickname = p.nickname
+from public.profiles p
+where p.id = w.user_id
+  and (w.nickname is null or w.nickname = '家里人');
+
+grant select, insert, update, delete on public.wishes to authenticated;

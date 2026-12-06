@@ -273,8 +273,10 @@ export function MenuPage() {
         ))}
       </div>
 
-      <div className="section-head">
-        <h2>{search ? `搜「${search}」` : activeCategory ? categories.find((c) => c.id === activeCategory)?.name ?? '这个分类' : '今天家里有的'}</h2>
+      <div className={`section-head${search || activeCategory ? '' : ' section-head--plain'}`}>
+        {(search || activeCategory) && (
+          <h2>{search ? `搜「${search}」` : categories.find((c) => c.id === activeCategory)?.name ?? '这个分类'}</h2>
+        )}
         <span className="muted small">{sorted.length} 道</span>
       </div>
 

@@ -66,7 +66,7 @@ function toWish(row: Row): Wish {
   return {
     id: String(row.id),
     userId: String(row.user_id),
-    nickname: String(row.nickname ?? ''),
+    nickname: String(row.nickname ?? '家里人'),
     dishId: (row.dish_id as string | null) ?? null,
     dishName: dish?.name ?? null,
     freeText: (row.free_text as string | null) ?? null,
@@ -550,14 +550,22 @@ export class SupabaseBackend implements MenuBackend {
   async createWish(input: WishInput): Promise<Wish> {
     const session = await this.sessionOf();
     if (!session) throw new BackendError('请先登录', 'auth');
-    const payload: Row = { user_id: session.userId };
+    const payload: Row = {
+      user_id: session.userId,
+      nickname: session.nickname.slice(0, 16) || '家里人',
+    };
     if (input.dishId) payload.dish_id = input.dishId;
     else {
       const text = clean(input.freeText);
       if (!text) throw new BackendError('写点什么再许愿吧', 'validation');
       payload.free_text = text.slice(0, 80);
     }
-    const { data, error } = await this.client.from('wishes').insert(payload).select('*, dishes(name)').single();
+    let { data, error } = await this.client.from('wishes').insert(payload).select('*, dishes(name)').single();
+    // 兼容还没执行 002_wish_nickname.sql 的旧库：缺 nickname 列时退回不带昵称写入
+    if (error && (error as { code?: string }).code === '42703' && payload.nickname) {
+      delete payload.nickname;
+      ({ data, error } = await this.client.from('wishes').insert(payload).select('*, dishes(name)').single());
+    }
     if (error) fail(error);
     return toWish(data as Row);
   }

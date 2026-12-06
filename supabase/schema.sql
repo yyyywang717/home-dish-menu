@@ -71,6 +71,7 @@ create table if not exists public.favorites (
 create table if not exists public.wishes (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
+  nickname text not null default '家里人',
   dish_id uuid references public.dishes (id) on delete cascade,
   free_text text,
   wish_date date not null default ((now() at time zone 'Asia/Shanghai')::date),

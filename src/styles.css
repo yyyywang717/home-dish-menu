@@ -625,7 +625,8 @@ button {
   margin-top: 2px;
 }
 
-.section-head h2 { font-size: 1.16rem; letter-spacing: -0.014em; letter-spacing: -0.014em; }
+.section-head h2 { font-size: 1.16rem; letter-spacing: -0.014em; }
+.section-head.section-head--plain { justify-content: flex-end; }
 
 /* ---------- 详情页 ---------- */
 
