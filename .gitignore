@@ -12,3 +12,6 @@ supabase.local.json
 
 # 部署产物压缩包
 dist-*.zip
+
+# 开发用的截图（含收款码等私人信息，不进仓库）
+screenshots/
