@@ -62,23 +62,6 @@ openspec/       需求与变更规格（build-dish-menu-app）
 scripts/        shot.mjs（CDP 截图）、smoke.mjs（端到端冒烟）
 ```
 
-## 接 Supabase（还没做，等你的项目）
-
-1. 到 [supabase.com](https://supabase.com) 注册，新建一个项目（免费档够用）
-2. SQL Editor 里依次执行 `supabase/schema.sql`、`supabase/policies.sql`
-3. Authentication → Providers 打开 **Anonymous sign-ins**
-4. 注册你自己的管理员账号，然后执行 `policies.sql` 末尾的注释 SQL 把它设成 `admin`
-5. 项目设置里拿 `Project URL` 和 `anon public` key，写进 `.env.local`：
-
-```bash
-VITE_SUPABASE_URL=...
-VITE_SUPABASE_ANON_KEY=...
-```
-
-> `service_role` key 绝对不要放进前端或提交到仓库。
-
-目前 `src/data/createBackend.ts` **只会返回本地实现**；`supabaseBackend` 还没写。所以上面五步是下一个变更的准备工作，写完之后才能跑通 RLS 和跨设备共享。
-
 ## 支持创作者
 
 `我的 → 支持创作者` 展示两张收款码（`public/support/wechat.jpg`、`alipay.jpg` 是默认值），长按识别或扫码后由微信/支付宝自行转账。网页端无法直接发起支付，也不做「已支付」判断。换码走 `管理 → 支持设置`，不用改代码。
